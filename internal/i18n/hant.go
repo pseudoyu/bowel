@@ -3,6 +3,8 @@ package i18n
 // hantTable is Traditional Chinese as Taiwan writes it, keyed by the Chinese
 // of a T pair.
 var hantTable = map[string]string{
+	"没有得到 VPN 权限": "沒有得到 VPN 權限",
+	"VPN 没有起来": "VPN 沒有起來",
 	"开发者网络":          "開發者網路",
 	"未知的开发者网络场景: %s": "未知的開發者網路情境: %s",
 	"要写成域名后缀或网段, 如 corp.example 或 10.8.0.0/16: %s": "要寫成網域後綴或網段, 如 corp.example 或 10.8.0.0/16: %s",

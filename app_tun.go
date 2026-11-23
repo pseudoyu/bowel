@@ -59,6 +59,10 @@ func (a *App) tunWanted(s settings.Settings) bool {
 // one the task starts. A core that is running is stopped, and applying
 // the config starts the right one.
 func (a *App) useTunCore(s settings.Settings) {
+	if platformUseTunCore != nil {
+		platformUseTunCore(a, s)
+		return
+	}
 	if a.tunBin == "" || a.tunBin == a.coreBin || !a.tunWanted(s) || a.core.BinPath() == a.tunBin {
 		return
 	}

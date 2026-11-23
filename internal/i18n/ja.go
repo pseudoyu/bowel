@@ -2,6 +2,8 @@ package i18n
 
 // jaTable is Japanese, keyed by the Chinese of a T pair.
 var jaTable = map[string]string{
+	"没有得到 VPN 权限": "VPN が許可されませんでした",
+	"VPN 没有起来": "VPN を開始できませんでした",
 	"开发者网络":          "開発者ネットワーク",
 	"未知的开发者网络场景: %s": "不明な開発者ネットワークのシナリオです: %s",
 	"要写成域名后缀或网段, 如 corp.example 或 10.8.0.0/16: %s": "ドメインのサフィックスかネットワークで指定してください（例: corp.example、10.8.0.0/16）: %s",

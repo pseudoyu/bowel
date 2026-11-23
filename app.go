@@ -259,8 +259,19 @@ func newApp() (*App, error) {
 	cm.OnListenError = func() { a.emit() }
 	cm.OnLog = a.mon.Feed // the log of a core Spawn started: see onCoreStatus
 	a.mon.OnTick(a.onTick)
+	if platformSetup != nil {
+		platformSetup(a)
+	}
 	return a, nil
 }
+
+// Where a platform starts the core its own way (app_android.go); nil
+// elsewhere.
+var (
+	platformSetup      func(*App)
+	platformUseTunCore func(*App, settings.Settings)
+	platformConfig     func(*App, []byte) ([]byte, error)
+)
 
 // storeDir is where the files of one kind ("providers", "rulesets") are
 // kept, which the core's config names. mihomo reads nothing outside its
@@ -833,7 +844,7 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 	}
 	all := a.routes()
 	scopes, orders := a.nodeLists(all)
-	return core.BuildConfig(core.Input{
+	cfg, err := core.BuildConfig(core.Input{
 		Providers: refs, RuleSets: a.ruleSetRefs(s), Routes: all, UserRules: routes.Active(all, s.Rules), Scopes: scopes, Orders: orders, Mode: s.Mode, MixedPort: s.MixedPort, AllowLan: s.AllowLan,
 		Tun:      a.tunOn(s),
 		Guard:    a.guarding(s),
@@ -841,6 +852,10 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(),
 		Options: s.Options, Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im,
 	})
+	if err == nil && platformConfig != nil {
+		cfg, err = platformConfig(a, cfg)
+	}
+	return cfg, err
 }
 
 // pointGlobal makes global mode use the default route.
