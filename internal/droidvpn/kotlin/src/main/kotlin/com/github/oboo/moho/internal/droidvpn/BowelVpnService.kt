@@ -10,8 +10,12 @@ import android.graphics.drawable.Icon
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import android.net.VpnService
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.util.Log
 import java.io.File
 import java.io.FileWriter
@@ -33,19 +37,48 @@ class BowelVpnService : VpnService() {
     private var process: Process? = null
     private var worker: Thread? = null
 
+    // The notification as it is shown, to put the speeds in; under lock.
+    private val lock = Any()
+    private var builder: Notification.Builder? = null
+    private var shownSpeed = ""
+    private val main = Handler(Looper.getMainLooper())
+    private val giveUp = Runnable { if (worker?.isAlive != true) finish() }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stop()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            // Go's own: the VPN is no longer wanted.
+            ACTION_STOP -> {
+                stop()
+                return START_NOT_STICKY
+            }
+            // The notification's button and the tile: Go turns its switch
+            // off, which ends here as ACTION_STOP. With no Go to hear it,
+            // there is nothing else to keep in step.
+            ACTION_DISCONNECT -> {
+                if (!VpnAsk.ask(false)) stop()
+                return START_NOT_STICKY
+            }
         }
         val dir = intent?.getStringExtra(EXTRA_DIR)
         val ctl = intent?.getStringExtra(EXTRA_CTL)
         if (dir == null || ctl == null) {
-            // Restarted by the system with no one to say where the core
-            // runs: the app starts it again.
-            stopSelf()
+            // Not Go's start: the tile, or the system, which starts an
+            // always-on VPN itself (at boot, with no activity). Only Go
+            // knows the config and where the core runs, so it is started if
+            // it does not run, and asked: it starts the VPN as its own
+            // switch does, with what this needs. Android wants the
+            // notification at once either way.
+            showNotification()
+            if (worker?.isAlive != true) {
+                VpnState.set(State("connecting", 0, ""))
+                VpnAsk.ask(true)
+                dev.mygo.HostImpl.startHeadless(applicationContext)
+                main.removeCallbacks(giveUp)
+                main.postDelayed(giveUp, ASK_TIMEOUT_MS)
+            }
             return START_NOT_STICKY
         }
+        main.removeCallbacks(giveUp)
         val env: Array<String> = intent.getStringArrayExtra(EXTRA_ENV)?.map { it.toString() }?.toTypedArray() ?: emptyArray()
         showNotification()
         if (worker?.isAlive != true) {
@@ -57,8 +90,10 @@ class BowelVpnService : VpnService() {
         return START_NOT_STICKY
     }
 
+    // The user took the permission back, or another VPN took its place:
+    // Go's switch goes off with it, so that nothing starts it again.
     override fun onRevoke() {
-        stop()
+        if (!VpnAsk.ask(false)) stop()
     }
 
     override fun onDestroy() {
@@ -79,6 +114,12 @@ class BowelVpnService : VpnService() {
     }
 
     private fun finish() {
+        main.removeCallbacks(giveUp)
+        synchronized(lock) {
+            VpnSpeed.listener = null
+            builder = null
+        }
+        if (VpnState.now.status == "connecting") VpnState.set(State("off", 0, ""))
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -126,8 +167,22 @@ class BowelVpnService : VpnService() {
             // Anything inside the TUN: mihomo answers all of port 53 itself.
             .addDnsServer("198.18.0.2")
             .addDisallowedApplication(packageName)
+        excludeChosenApps(builder)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
-        return builder.establish() ?: throw IOException("the VPN permission was taken back")
+        return builder.establish() ?: throw IOException(getString(R.string.bowel_vpn_permission_lost))
+    }
+
+    // The apps the user left out of the VPN (VPN.SetExcluded) reach the
+    // network directly, as the app itself does.
+    private fun excludeChosenApps(builder: Builder) {
+        val chosen = prefs(this).getString(PREF_EXCLUDED, "").orEmpty()
+        for (name in chosen.split(',').map { it.trim() }.filter { it.isNotEmpty() && it != packageName }.distinct()) {
+            try {
+                builder.addDisallowedApplication(name)
+            } catch (_: PackageManager.NameNotFoundException) {
+                // Uninstalled since it was chosen.
+            }
+        }
     }
 
     private fun startCore(dir: File, ctl: File, env: Array<String>): Process {
@@ -173,7 +228,7 @@ class BowelVpnService : VpnService() {
                 socket.connect(LocalSocketAddress(path.path, LocalSocketAddress.Namespace.FILESYSTEM))
                 return
             } catch (e: IOException) {
-                if (System.currentTimeMillis() > deadline) throw IOException("the core does not answer", e)
+                if (System.currentTimeMillis() > deadline) throw IOException(getString(R.string.bowel_core_no_answer), e)
                 Thread.sleep(POLL_MS)
             } finally {
                 socket.close()
@@ -183,26 +238,59 @@ class BowelVpnService : VpnService() {
 
     private fun showNotification() {
         val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "VPN", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.bowel_vpn_channel), NotificationManager.IMPORTANCE_LOW),
+        )
         val launch = packageManager.getLaunchIntentForPackage(packageName)
         val open = PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE)
         val disconnect = PendingIntent.getService(
-            this, 0, Intent(this, BowelVpnService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+            this, 0, Intent(this, BowelVpnService::class.java).setAction(ACTION_DISCONNECT), PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = Notification.Builder(this, CHANNEL)
+        val b = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_bowel)
             .setContentTitle("bowel")
-            .setContentText("接管中")
+            .setContentText(getString(R.string.bowel_vpn_running))
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat_bowel), "断开", disconnect).build())
-            .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, n)
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_stat_bowel), getString(R.string.bowel_vpn_disconnect), disconnect,
+                ).build(),
+            )
+        synchronized(lock) {
+            builder = b
+            shownSpeed = ""
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, b.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIFICATION_ID, b.build())
+            }
+            VpnSpeed.listener = ::showSpeed
+        }
+    }
+
+    /**
+     * Puts the proxy and direct speeds in the notification, as Go gives
+     * them once a second (VPN.SetSpeed). Only once the core runs, only when
+     * they read differently, and not while the screen is off, where nobody
+     * sees them.
+     */
+    private fun showSpeed(s: Speed) {
+        if (stopping || VpnState.now.status != "on") return
+        if (!getSystemService(PowerManager::class.java).isInteractive) return
+        val proxy = getString(R.string.bowel_speed_proxy)
+        val direct = getString(R.string.bowel_speed_direct)
+        val short = "$proxy ↓${VpnSpeed.text(s.proxyDown)} · $direct ↓${VpnSpeed.text(s.directDown)}"
+        val long = "$proxy  ↓${VpnSpeed.text(s.proxyDown)}  ↑${VpnSpeed.text(s.proxyUp)}\n" +
+            "$direct  ↓${VpnSpeed.text(s.directDown)}  ↑${VpnSpeed.text(s.directUp)}"
+        synchronized(lock) {
+            val b = builder ?: return
+            if (long == shownSpeed) return
+            shownSpeed = long
+            b.setContentText(short).setStyle(Notification.BigTextStyle().bigText(long))
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, b.build())
         }
     }
 
@@ -245,6 +333,8 @@ class BowelVpnService : VpnService() {
     companion object {
         const val ACTION_START = "com.github.oboo.moho.vpn.START"
         const val ACTION_STOP = "com.github.oboo.moho.vpn.STOP"
+        const val ACTION_CONNECT = "com.github.oboo.moho.vpn.CONNECT"
+        const val ACTION_DISCONNECT = "com.github.oboo.moho.vpn.DISCONNECT"
         const val EXTRA_DIR = "dir"
         const val EXTRA_CTL = "ctl"
         const val EXTRA_ENV = "env"
@@ -258,6 +348,7 @@ class BowelVpnService : VpnService() {
         private const val DESCRIPTOR_TIMEOUT_MS = 10_000L
         private const val CONTROLLER_TIMEOUT_MS = 30_000L
         private const val STOP_TIMEOUT_SECONDS = 3L
+        private const val ASK_TIMEOUT_MS = 60_000L
 
         // Android's Process has no pid() before API 33's ProcessHandle, but
         // names it: "Process[pid=1234, hasExited=false]".

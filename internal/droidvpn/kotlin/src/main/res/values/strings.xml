@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bowel_vpn_channel">Connection</string>
+    <string name="bowel_vpn_running">Taking over this phone\'s traffic</string>
+    <string name="bowel_vpn_permission_lost">bowel no longer has permission to run a VPN.</string>
+    <string name="bowel_core_no_answer">The core did not start in time.</string>
+    <string name="bowel_vpn_disconnect">Disconnect</string>
+    <string name="bowel_speed_proxy">Proxy</string>
+    <string name="bowel_speed_direct">Direct</string>
+</resources>

@@ -1,7 +1,21 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- The apps the launcher shows, for the list of apps left out of the VPN. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
     <application>
+        <!-- Holding the Quick Settings tile opens the app, not its App info:
+             merged into the activity mygo build declares. -->
+        <activity android:name="dev.mygo.MyGoActivity">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
         <!-- The VPN, which runs the core: the app's own, merged into its manifest. -->
         <service
             android:name="com.github.oboo.moho.internal.droidvpn.BowelVpnService"
@@ -14,6 +28,17 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="vpn" />
+        </service>
+        <!-- The Quick Settings tile, which turns the VPN on and off. -->
+        <service
+            android:name="com.github.oboo.moho.internal.droidvpn.BowelTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_bowel"
+            android:label="bowel"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
         </service>
     </application>
 </manifest>
