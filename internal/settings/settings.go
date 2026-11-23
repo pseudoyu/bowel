@@ -38,6 +38,9 @@ type Settings struct {
 	// effect is the status model's business, not stored here.
 	SystemProxy bool `json:"systemProxy"`
 	Tun         bool `json:"tun"`
+	// VPNExcluded are the apps, by package, left out of the VPN on a phone,
+	// where TUN is the system's VPN: they reach the network directly.
+	VPNExcluded []string `json:"vpnExcluded,omitempty"`
 	// Paused turns takeover off without forgetting the entries above.
 	Paused bool `json:"paused"`
 	// Gateway: this Mac is the LAN's gateway and DNS, through TUN. Like
@@ -240,9 +243,9 @@ func Decode(b []byte) (Settings, error) {
 // has no business in a configuration carried to another. They are the
 // takeover and the gateway, the ports and the LAN's access, the interface
 // and the TUN device's name, the developer networks, the dashboards'
-// controller, what agents may change, and the tailnet node, whose key is
-// this device's. The rest travels (see the test's
-// list of every key).
+// controller, what agents may change, the tailnet node, whose key is
+// this device's, and the apps this phone leaves out of its VPN. The rest
+// travels (see the test's list of every key).
 func (s *Settings) takeMachine(from Settings) {
 	from = from.Clone()
 	s.SystemProxy, s.Tun, s.Paused, s.Gateway = from.SystemProxy, from.Tun, from.Paused, from.Gateway
@@ -255,6 +258,7 @@ func (s *Settings) takeMachine(from Settings) {
 	s.DevOff, s.DevOffScenarios, s.DevExtra = from.DevOff, from.DevOffScenarios, from.DevExtra
 	s.ExtController, s.ExtSecret = from.ExtController, from.ExtSecret
 	s.Tailnet = from.Tailnet
+	s.VPNExcluded = from.VPNExcluded
 }
 
 // Portable is s as it is exported: the settings of the machine are the
@@ -303,6 +307,7 @@ func (st *Store) Get() Settings {
 // Clone is a copy that shares no lists with s.
 func (s Settings) Clone() Settings {
 	s.Bypass = slices.Clone(s.Bypass)
+	s.VPNExcluded = slices.Clone(s.VPNExcluded)
 	s.Rules = slices.Clone(s.Rules)
 	s.Routing = s.Routing.Clone()
 	s.CommonRegions = slices.Clone(s.CommonRegions)
