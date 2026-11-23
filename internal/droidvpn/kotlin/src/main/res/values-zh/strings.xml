@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bowel_vpn_channel">连接</string>
+    <string name="bowel_vpn_running">正在接管这台手机的流量</string>
+    <string name="bowel_vpn_permission_lost">bowel 没有运行 VPN 的权限了。</string>
+    <string name="bowel_core_no_answer">内核没有按时启动。</string>
+    <string name="bowel_vpn_disconnect">断开</string>
+    <string name="bowel_speed_proxy">代理</string>
+    <string name="bowel_speed_direct">直连</string>
+</resources>
