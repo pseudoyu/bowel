@@ -772,6 +772,10 @@ func (a *App) applyConfigKeep(keep bool) error {
 	a.dropImported() // a provider's file, or whether it is in use, may have changed
 	s := a.settings.Get()
 	a.useTunCore(s)
+	if platformIdle != nil && platformIdle(a, s) {
+		a.rest()
+		return nil
+	}
 	a.ensureIPv6(s)
 	im := a.importedNow()
 	var build time.Duration
@@ -1610,7 +1614,7 @@ func (a *App) selectNode(routeID, node string) error {
 	if a.importedNow() != nil {
 		return a.selectMember(routes.Group(r), a.sourceName(node))
 	}
-	if _, err := a.core.Client(); err != nil {
+	if _, err := a.core.Client(); err != nil && !a.resting() {
 		return err
 	}
 	done := a.begin("node:" + routeID)
