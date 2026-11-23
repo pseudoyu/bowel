@@ -57,6 +57,7 @@ type UI struct {
 	clog   changelogUI
 	panel  panelUI
 	gw     gatewayUI
+	phone  phoneUI
 }
 
 func newUI(a *App) *UI { return &UI{app: a, page: "home", home: newHomeUI()} }
@@ -348,8 +349,14 @@ func (u *UI) view(c *ui.Context) {
 		}
 	}
 
+	// A window as narrow as a phone's lays the same pages out for one
+	// (ui_phone.go); every other window is the desktop's, as it was.
+	w, _ := c.Size()
+	narrow = w > 0 && w < narrowWidth
 	ui.Column(c).Fill().Background(p.paper).Children(func() {
-		if !u.setup.on {
+		if !u.setup.on && narrow {
+			u.phoneMain(c, p)
+		} else if !u.setup.on {
 			ui.Column(c.Key("main")).Grow(1).Children(func() {
 				u.titleBar(c, p)
 				// Pages switch at once: a tab is a place, not a story.
@@ -550,7 +557,12 @@ func (u *UI) openSite(action string) bool {
 		return false
 	}
 	if s = provider.SiteURL(s); s != "" {
-		u.do(func() error { return openURL(s) })
+		u.do(func() error {
+			if onPhone() {
+				return mygo.Shell.OpenExternal(s) // no xdg-open there: the system's own way
+			}
+			return openURL(s)
+		})
 	}
 	return true
 }
@@ -585,7 +597,28 @@ func kicker(c *ui.Context, p *pal, s string) ui.Element {
 // morph animates the count as it changes; leave it off for counts that
 // tick every second.
 func pageHead(c *ui.Context, p *pal, kick, title, sub string, morph bool, right func()) {
-	ui.Row(c).Gap(18).Padding(18, 26, 12, 26).AlignItems(ui.End).Children(func() {
+	if narrow {
+		// A phone's width: the line beside the title goes under it.
+		ui.Column(c).Gap(4).Padding(14, gutter(), 10, gutter()).Children(func() {
+			ui.Row(c).Gap(12).AlignItems(ui.End).Children(func() {
+				ui.Column(c).Gap(2).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
+					kicker(c, p, kick)
+					t := disp(ui.Text(c, title), p).FontSize(28).FontWeight(700).LetterSpacing(-.5).TextColor(p.ink).SingleLine()
+					if morph {
+						t.ContentTransition(morphText)
+					}
+				})
+				if right != nil {
+					right()
+				}
+			})
+			if sub != "" {
+				ui.Text(c, sub).FontSize(12).FontWeight(500).FontFeatures("tnum").TextColor(p.mute).SingleLine()
+			}
+		})
+		return
+	}
+	ui.Row(c).Gap(18).Padding(18, gutter(), 12, gutter()).AlignItems(ui.End).Children(func() {
 		ui.Column(c).Gap(4).Grow(1).Children(func() {
 			kicker(c, p, kick)
 			ui.Row(c).Gap(12).AlignItems(ui.Baseline).Children(func() {

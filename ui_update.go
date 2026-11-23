@@ -368,6 +368,7 @@ func (u *UI) showChangelog(from string, next bool) {
 }
 
 func (u *UI) changelogView(c *ui.Context) {
+	narrow = false
 	useLook(u.shownSettings())
 	p := windowPal(c, palette(c))
 	applyTheme(c, p, p.font != sans)

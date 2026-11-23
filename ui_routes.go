@@ -300,7 +300,7 @@ func (u *UI) exitChoice(c *ui.Context, p *pal, rid string) {
 func (u *UI) groupExit(c *ui.Context, p *pal, rid string, w float32) {
 	if u.snap.Imported == nil && routes.ChoosesExit(rid) {
 		choice := func() {
-			ui.Column(c).Padding(10, 26, 12, 26).Shrink(0).Children(func() { u.exitChoice(c, p, rid) })
+			ui.Column(c).Padding(10, gutter(), 12, gutter()).Shrink(0).Children(func() { u.exitChoice(c, p, rid) })
 		}
 		if u.route(rid).Direct {
 			choice()
@@ -622,12 +622,16 @@ func (u *UI) routesPage(c *ui.Context, p *pal) {
 			nrules += len(sv.Live())
 		}
 	}
+	if narrow {
+		u.phoneRoutes(c, p, s, all, at, nsvc, nrules)
+		return
+	}
 	ui.Column(c).Fill().Children(func() {
 		pageHead(c, p, i18n.T("路由组 · 流量往哪里去", "Routes · Where traffic goes"),
 			fmt.Sprintf(i18n.T("%d 个路由组", "%d route groups"), len(all)),
 			fmt.Sprintf(i18n.T("%d 个服务 · %d 条规则，写得越具体越优先", "%d services · %d rules, the more specific first"), nsvc, nrules), true, nil)
 		u.routesTester(c, p, s, all)
-		ui.Row(c).Grow(1).Basis(0).MinHeight(0).Padding(0, 26, 18, 26).Gap(18).AlignItems(ui.Stretch).Children(func() {
+		ui.Row(c).Grow(1).Basis(0).MinHeight(0).Padding(0, gutter(), 18, gutter()).Gap(18).AlignItems(ui.Stretch).Children(func() {
 			ui.Column(c).Width(244).Shrink(0).Gap(8).Children(func() {
 				ui.Scroll(c.Key("list")).Grow(1).Basis(0).MinHeight(0).Gap(2).Children(func() {
 					for _, r := range all {
@@ -725,7 +729,12 @@ func (u *UI) routesItem(c *ui.Context, p *pal, r routes.Route) {
 	if movable {
 		mark = u.sortsGroup(c, p, b, r.ID)
 	}
-	b.OnClick(func() { u.selectGroup(r.ID) }).Children(func() {
+	b.OnClick(func() {
+		u.selectGroup(r.ID)
+		if narrow {
+			u.phone.router.Push(phoneGroupPath) // a page of its own there
+		}
+	}).Children(func() {
 		mark()
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			swatch(c, p.routeColor(r.ID), 9).Shrink(0)
@@ -995,8 +1004,15 @@ func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Ro
 			n++
 		}
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 0, 8, 0).Children(func() {
-		ui.Text(c, fmt.Sprintf(i18n.T("服务 · %d", "Services · %d"), n)).FontSize(11.5).FontWeight(700).TextColor(p.mute).Grow(1)
+	bar := ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 0, 8, 0)
+	if narrow {
+		bar.Wrap().GapY(8) // the count over the buttons
+	}
+	bar.Children(func() {
+		count := ui.Text(c, fmt.Sprintf(i18n.T("服务 · %d", "Services · %d"), n)).FontSize(11.5).FontWeight(700).TextColor(p.mute).Grow(1)
+		if narrow {
+			count.NoWrap().Basis(300)
+		}
 		head := i18n.T("移入已有服务…", "Move a service here…")
 		labels := []string{head}
 		var ids []string

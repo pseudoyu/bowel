@@ -373,7 +373,10 @@ func (a *App) start() {
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
 	a.openWindow()
-	a.setupTray()
+	// A phone has no menu bar or tray: its notification is the VPN's.
+	if !onPhone() {
+		a.setupTray()
+	}
 	a.copyGeo()
 	geodata.Use(a.core.Dir)
 	go func() {

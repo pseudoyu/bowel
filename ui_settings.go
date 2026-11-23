@@ -57,6 +57,10 @@ type settingsUI struct {
 // openSettings brings up the settings window, opening it the first time.
 // On the main thread.
 func (u *UI) openSettings() {
+	if narrow {
+		u.page = "settings" // a phone has one window: the settings are its tab
+		return
+	}
 	if w := u.set.win.Load(); w != nil {
 		w.Show()
 		w.Focus()
@@ -189,6 +193,7 @@ func (u *UI) settingsButton(c *ui.Context, p *pal) {
 // ---- The window ----
 
 func (u *UI) settingsView(c *ui.Context) {
+	narrow = false // a window of its own, never a phone's
 	useLook(u.shownSettings())
 	p := windowPal(c, palette(c))
 	// The window keeps the system's face, as the Mac's own settings do,
@@ -641,6 +646,11 @@ func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
 			u.setOpt(func(s *settings.Settings) { s.Accent = v })
 		}).Margin(0, 0, 0, 6)
 	})
+	// A phone has no login to open at and no menu bar: what starts bowel
+	// with it is the system's 始终开启 VPN, among the 接管 rows.
+	if onPhone() {
+		return
+	}
 	optRow(c, p, i18n.T("开机启动", "Open at login"), i18n.T("登录 Mac 时自动打开 bowel", "Open bowel when you log in to this Mac"), func() {
 		on := u.snap.OpenAtLogin
 		if toggle(c.Key("login"), p, &on).Label(i18n.T("开机启动", "Open at login")).Changed() {
@@ -1147,6 +1157,17 @@ func (u *UI) aboutSection(c *ui.Context, p *pal, _ settings.Settings) {
 				{i18n.T("界面字体", "Interface font"), i18n.T("OPPO Sans 4.0 · © OPPO 广东移动通信有限公司，依 OPPO Sans 字体许可使用", "OPPO Sans 4.0 · © Guangdong OPPO Mobile Telecommunications Corp., Ltd., used under the OPPO Sans font license")},
 			})
 		})
+	}
+	if onPhone() {
+		// No file manager to show the config in, and the system's store
+		// or installer updates the app (docs/mobile-ui-parity.md).
+		optRow(c, p, i18n.T("恢复默认", "Restore defaults"), i18n.T("内核的选项回到 bowel 的默认；端口、局域网、接管和语言不变", "The core's options go back to bowel's defaults; the port, LAN, takeover and language stay"), func() {
+			btn(c.Key("reset"), p, i18n.T("恢复默认", "Restore defaults")).OnClick(func() {
+				u.setOpt((*settings.Settings).ResetCore)
+			})
+		})
+		u.backupRows(c, p)
+		return
 	}
 	u.updateRow(c, p)
 	optRow(c, p, i18n.T("运行配置", "Running config"), i18n.T("bowel 生成、mihomo 正在用的配置文件", "The config file bowel writes and mihomo runs on"), func() {

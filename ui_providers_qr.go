@@ -50,15 +50,20 @@ func (u *UI) provShareText(id string) (string, error) {
 // provScanBtn is 扫码: the ways to read a code.
 func (u *UI) provScanBtn(c *ui.Context, p *pal) {
 	u.provBtn(c.Key("scan"), p, i18n.T("扫码", "Scan QR"), false).Height(36).PopoverMenuButton(func(m *ui.Menu) {
-		if m.Item(i18n.T("用摄像头扫描", "Scan with the camera")).
-			Subtitle(i18n.T("对准手机或纸上的二维码", "Hold up a code on a phone or paper")).Chosen() {
-			u.provCameraOpen()
+		// A phone's camera gives the toolkit no frames to read and its
+		// screen is not there to be read (docs/mobile-ui-parity.md): a
+		// picture of the code is the way in.
+		if !onPhone() {
+			if m.Item(i18n.T("用摄像头扫描", "Scan with the camera")).
+				Subtitle(i18n.T("对准手机或纸上的二维码", "Hold up a code on a phone or paper")).Chosen() {
+				u.provCameraOpen()
+			}
+			if m.Item(i18n.T("扫描屏幕上的二维码", "Scan the screen")).
+				Subtitle(i18n.T("读取所有显示器上露出的二维码，读到的会框出来", "Reads codes in view on every display, and frames the one it read")).Chosen() && u.app != nil {
+				u.provQRScreen()
+			}
+			m.Separator()
 		}
-		if m.Item(i18n.T("扫描屏幕上的二维码", "Scan the screen")).
-			Subtitle(i18n.T("读取所有显示器上露出的二维码，读到的会框出来", "Reads codes in view on every display, and frames the one it read")).Chosen() && u.app != nil {
-			u.provQRScreen()
-		}
-		m.Separator()
 		if m.Item(i18n.T("从图片读取…", "From a picture…")).Chosen() && u.app != nil {
 			u.provQR(u.app.qrImageFile)
 		}

@@ -182,18 +182,18 @@ func (u *UI) importedPage(c *ui.Context, p *pal) {
 			note = fmt.Sprintf(i18n.T("你的 %d 条规则和 %d 个规则集已暂停，改回 bowel 路由后恢复。", "Your %d rules and %d rule sets are paused until you go back to bowel's routing. "), im.PausedRules, im.PausedSets) + note
 		}
 		if len(im.Unused) > 0 {
-			ui.Text(c, note).FontSize(12).TextColor(p.mute).Padding(0, 26, 4, 26)
+			ui.Text(c, note).FontSize(12).TextColor(p.mute).Padding(0, gutter(), 4, gutter())
 			// Someone who wrote them expects them to work.
 			note = fmt.Sprintf(i18n.T("这份配置里的 %s 不会生效：DNS、TUN 和本机端口用的是 bowel 自己的设置。", "Not used from this config: %s. DNS, TUN and local ports follow bowel's own settings."), strings.Join(im.Unused, i18n.T("、", ", ")))
 		}
 		if len(im.DNSFill) == 0 {
 			st.fillDNS = false
-			ui.Text(c, note).FontSize(12).TextColor(p.mute).Padding(0, 26, 12, 26)
+			ui.Text(c, note).FontSize(12).TextColor(p.mute).Padding(0, gutter(), 12, gutter())
 		} else {
-			ui.Text(c, note).FontSize(12).TextColor(p.mute).Padding(0, 26, 4, 26)
+			ui.Text(c, note).FontSize(12).TextColor(p.mute).Padding(0, gutter(), 4, gutter())
 			u.importedDNSFill(c, p, im)
 		}
-		ui.Row(c).Grow(1).Basis(0).MinHeight(0).Padding(0, 26, 18, 26).Gap(18).AlignItems(ui.Stretch).Children(func() {
+		ui.Row(c).Grow(1).Basis(0).MinHeight(0).Padding(0, gutter(), 18, gutter()).Gap(18).AlignItems(ui.Stretch).Children(func() {
 			ui.Scroll(c.Key("list")).Width(244).Shrink(0).Gap(2).Children(func() {
 				for i, g := range im.Groups {
 					u.importedItem(c, p, g, i == at)
@@ -215,7 +215,7 @@ func (u *UI) importedPage(c *ui.Context, p *pal) {
 func (u *UI) importedDNSFill(c *ui.Context, p *pal, im *ImportedView) {
 	st := &u.routes
 	sep := i18n.T("、", ", ")
-	ui.Column(c.Key("dns-fill")).Gap(4).Padding(0, 26, 12, 26).Children(func() {
+	ui.Column(c.Key("dns-fill")).Gap(4).Padding(0, gutter(), 12, gutter()).Children(func() {
 		if !st.fillDNS {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, i18n.T("其中的 DNS 服务器、域名策略和 hosts 可以一次性填进 bowel 的设置。", "Its DNS servers, nameserver policy and hosts can be copied into bowel's settings, once.")).FontSize(12).TextColor(p.mute)

@@ -659,12 +659,19 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			caption = i18n.T("出口地图　拖动平移 · 捏合缩放 · 轻点收起", "Exit map · drag to pan · pinch to zoom · tap to close")
 		}
 	}
-	if !small {
-		t := ui.Text(c, caption).FontSize(11).TextColor(p.mute).Absolute().Left(20).Top(16).MaxWidth(box.W - 40)
+	// On a phone the cell's corner has the state (phoneState), and the
+	// caption is the open map's alone.
+	if !small && (!narrow || v == "expanded") {
+		t := ui.Text(c, caption).FontSize(11).TextColor(p.mute).Absolute().Left(gutter() - 6).Top(16).MaxWidth(box.W - 40)
 		keepOff = append(keepOff, t.LayoutBounds())
 	}
 	if v == "expanded" {
-		ui.Column(c).Absolute().Right(18).Top(50).Width(270).Gap(8).Children(func() {
+		cards := ui.Column(c).Absolute().Right(18).Top(50).Width(270).Gap(8)
+		if narrow {
+			// No room beside the map: under it, the width of the screen.
+			cards = ui.Column(c).Absolute().Left(gutter()).Right(gutter()).Bottom(14).Gap(6)
+		}
+		cards.Children(func() {
 			for _, a := range arcs {
 				rid := a.route
 				b := ui.ButtonBase(c.Key(rid)).Row().Gap(10).Padding(8, 10).Radius(p.r(8)).Background(p.sheet.Alpha(.88)).Border(1, p.hair).AlignItems(ui.Center).

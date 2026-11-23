@@ -30,6 +30,7 @@ type setupUI struct {
 
 	drawing bool      // the line has begun to draw itself
 	card    ui.Handle // the paste card, whose border follows the focus
+	shown   bool      // on a phone, the field had the focus last frame
 }
 
 var setupLeave = ui.ElementTransition{Animation: &motion, Exit: &ui.Motion{Opacity: 0}}
@@ -59,6 +60,25 @@ func (u *UI) setupPage(c *ui.Context, p *pal) {
 		u.provPaste(c)
 	}
 	fill, line := setupColors(p)
+	if narrow {
+		// A phone's width: the step alone, with no art beside it, in a
+		// page that scrolls, so that the keyboard, which takes half the
+		// screen, never covers the field or 添加.
+		ui.Column(c.Key("phone")).Fill().Children(func() {
+			ui.Scroll(c.Key(ready)).Grow(1).Padding(40, gutter(), 16, gutter()).Children(func() {
+				ui.Column(c).Children(func() {
+					if ready {
+						u.setupReady(c, p)
+					} else {
+						u.setupAdd(c, p)
+					}
+				})
+			})
+			ui.Column(c).Shrink(0).Padding(12, gutter(), 16, gutter()).Children(func() { u.setupFoot(c, p, ready) })
+		})
+		u.provCameraDialog(c, p)
+		return
+	}
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		ui.Box(c.Key("steps")).Grow(1).Basis(0).MinWidth(0).Children(func() {
 			step := ui.Column(c.Key(ready)).Absolute().Fill().Padding(64, 56, 28, 64).Transition(setupStep)
@@ -106,7 +126,11 @@ func (u *UI) setupBar(c *ui.Context, p *pal, line ui.Color) {
 // setupTitle is a step's words: who is speaking, the headline, and a line.
 func setupTitle(c *ui.Context, p *pal, kick, title, lede string) {
 	kicker(c, p, kick)
-	disp(ui.Text(c, title), p).FontSize(52).FontWeight(700).LetterSpacing(-1.1).TextColor(p.ink).
+	size := float32(52)
+	if narrow {
+		size = 34
+	}
+	disp(ui.Text(c, title), p).FontSize(size).FontWeight(700).LetterSpacing(-1.1*size/52).TextColor(p.ink).
 		Margin(12, 0, 0, 0).Balance().ContentTransition(morphText)
 	ui.Text(c, lede).FontSize(15).TextColor(p.ink2).Margin(12, 0, 0, 0)
 }
@@ -131,8 +155,14 @@ func (u *UI) setupCard(c *ui.Context, p *pal) {
 		card.BorderColor(p.ink)
 	}
 	card.Children(func() {
-		u.provField(c, p, func(in string) { u.provSubmit(in, u.setupFail) }).
+		in := u.provField(c, p, func(in string) { u.provSubmit(in, u.setupFail) }).
 			Lines(4, 7).Padding(15, 18, 6, 18).FontSize(14)
+		if narrow && in.Focused() && !s.shown {
+			// The keyboard is coming up over the lower half: the card,
+			// its 添加 with it, goes where it can be seen.
+			card.ScrollIntoView()
+		}
+		s.shown = in.Focused()
 		ui.Row(c).Gap(8).Padding(4, 10, 10, 12).AlignItems(ui.Center).Children(func() {
 			u.provScanBtn(c, p)
 			u.provFileBtn(c, p, u.setupFail)

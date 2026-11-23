@@ -43,6 +43,10 @@ func (a *App) toolOptions() devtools.Options {
 
 // refreshTools reads the tools again, unless that is already happening.
 func (a *App) refreshTools() {
+	// A phone has no terminal whose tools would be on the proxy or off it.
+	if onPhone() {
+		return
+	}
 	if !a.tools.run.TryLock() {
 		return
 	}

@@ -144,7 +144,7 @@ func (u *UI) modeToolsLine(c *ui.Context, p *pal) {
 // toolsSection is the section of the expanded 模式 cell: a tool to a row,
 // with what it is doing and what can be done about it.
 func (u *UI) toolsSection(c *ui.Context, p *pal) {
-	if !devtools.Supported() {
+	if !devtools.Supported() || onPhone() {
 		return
 	}
 	h := &u.home

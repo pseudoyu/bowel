@@ -70,6 +70,7 @@ func (u *UI) panelShow(apply func()) {
 func panelTheme(c *ui.Context, p *pal) { applyTheme(c, p, true) }
 
 func (u *UI) panelView(c *ui.Context) {
+	narrow = false // narrow, but the menu bar's panel, not a phone
 	defer u.watch("panel")()
 	c.DisableAnimations() // switches and hovers land at once
 	useLook(u.shownSettings())

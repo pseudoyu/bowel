@@ -117,7 +117,7 @@ func (u *UI) providersPage(c *ui.Context, p *pal) {
 	ui.Column(c).Fill().Children(func() {
 		u.provHead(c, p)
 		u.provAddBar(c, p)
-		list := ui.Scroll(c).Grow(1).Padding(0, 26, 18, 26)
+		list := ui.Scroll(c).Grow(1).Padding(0, gutter(), 18, gutter())
 		pr.view = list.Bounds()
 		list.Children(func() {
 			if empty {
@@ -213,7 +213,26 @@ func (u *UI) provHead(c *ui.Context, p *pal) {
 // ---- Add bar ----
 
 func (u *UI) provAddBar(c *ui.Context, p *pal) {
-	ui.Column(c).Gap(8).Margin(0, 26).Padding(12, 0, 14, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
+	if narrow {
+		// A phone's width: the field has the line, and the ways in and 添加
+		// are under it, as on the first run's card.
+		ui.Column(c).Gap(8).Margin(0, gutter()).Padding(4, 0, 12, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
+			in := u.provField(c, p, u.provAdd).Lines(1, 5).Padding(9, 12).Radius(p.r(10)).
+				Background(p.card).Border(1, p.hair).FontSize(13)
+			if in.Focused() {
+				in.BorderColor(p.ink)
+			}
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				u.provScanBtn(c, p)
+				u.provFileBtn(c, p, u.toast)
+				ui.Spacer(c)
+				u.provAddBtn(c, p, func() { u.provAdd(u.prov.input) })
+			})
+			u.provDetectLine(c, p)
+		})
+		return
+	}
+	ui.Column(c).Gap(8).Margin(0, gutter()).Padding(12, 0, 14, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Start).Children(func() {
 			in := u.provField(c, p, u.provAdd).Lines(1, 5).Grow(1).Basis(0).Padding(9, 12).Radius(p.r(10)).
 				Background(p.card).Border(1, p.hair).FontSize(13)
@@ -387,7 +406,7 @@ func (u *UI) provRow(c *ui.Context, p *pal, pv ProviderView) {
 		}
 	}
 	ui.Column(c.Key(pv.ID)).Transition(provRowMotion).Children(func() {
-		row := ui.ButtonBase(c.Key("row")).Row().Gap(18).Padding(14, 8).AlignItems(ui.Center).
+		row := ui.ButtonBase(c.Key("row")).Row().Gap(18).Padding(14, min(8, gutter()-16)).AlignItems(ui.Center).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond})
 		switch {
 		case open:
@@ -417,6 +436,25 @@ func (u *UI) provRow(c *ui.Context, p *pal, pv ProviderView) {
 					gc = p.ink2
 				}
 				grip(c, gc, 10).Margin(0, -10, 0, -2)
+			}
+			if narrow {
+				// A phone's width: the name and its action on a line, the
+				// quota and the nodes' health under it, and how often it
+				// updates once the row is open.
+				ui.Column(c).Gap(10).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
+					ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+						u.provName(c, p, pv, busy, nodes)
+						u.provOps(c, p, pv, busy, open)
+					})
+					ui.Row(c).Gap(16).AlignItems(ui.End).Children(func() {
+						provUsage(c, p, pv)
+						provHealth(c, p, nodes)
+					})
+					if open {
+						u.provAuto(c, p, pv)
+					}
+				})
+				return
 			}
 			u.provName(c, p, pv, busy, nodes)
 			provUsage(c, p, pv)
@@ -797,7 +835,15 @@ func (u *UI) provNodes(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView)
 	cols := func(cells ...func()) {
 		widths := []float32{22, 0, 0, 100, 0, 64, 64, 26}
 		grow := []float32{0, 1.4, 1.2, 0, 1, 0, 0, 0}
+		if narrow {
+			// A phone's width: the node, where it is, and its delay. Its
+			// protocol, its routes and its ping are on the desktop.
+			widths = []float32{22, 0, 0, -1, -1, -1, 56, 26}
+		}
 		for i, cell := range cells {
+			if widths[i] < 0 {
+				continue
+			}
 			e := ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0)
 			if widths[i] > 0 {
 				e.Width(widths[i])
@@ -875,13 +921,20 @@ func (u *UI) provNodes(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView)
 	}
 	u.provHidden(c, p, pv)
 	// The source, and the name.
-	ui.Row(c).Gap(8).Padding(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+	foot := ui.Row(c).Gap(8).Padding(10, 0, 0, 0).AlignItems(ui.Center)
+	if narrow {
+		foot.Wrap().GapY(8)
+	}
+	foot.Children(func() {
 		ui.Text(c, i18n.T("来源", "Source")).FontSize(12).TextColor(p.mute)
 		src := pv.Source
 		if src == "" {
 			src = map[string]string{"link": i18n.T("粘贴的节点链接", "Pasted node links"), "file": i18n.T("本地文件", "Local file")}[pv.Kind]
 		}
-		ui.Text(c, src).Font("SF Mono, Menlo").FontSize(11.5).TextColor(p.ink2).MaxLines(1).Grow(1).Basis(0).MinWidth(0)
+		srcText := ui.Text(c, src).Font("SF Mono, Menlo").FontSize(11.5).TextColor(p.ink2).MaxLines(1).Grow(1).Basis(0).MinWidth(0)
+		if narrow {
+			srcText.Basis(280) // a line of its own, the buttons under it
+		}
 		if pr.renaming == pv.ID {
 			in := ui.TextInput(c.Key("rename"), &pr.newName).Width(220).Padding(4, 9).Radius(p.r(7)).Background(p.card).
 				Border(1, p.ink).FontSize(12.5).Label(i18n.T("名称", "Name")).AutoFocus()
