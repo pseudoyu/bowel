@@ -40,10 +40,16 @@ func init() {
 }
 
 func main() {
-	if len(os.Args) != 3 {
-		fail(fmt.Errorf("usage: %s <dir> <core>", os.Args[0]))
+	if len(os.Args) != 3 && len(os.Args) != 4 {
+		fail(fmt.Errorf("usage: %s <dir> <core> [controller socket]", os.Args[0]))
 	}
 	dir, core := os.Args[1], os.Args[2]
+	// The controller's socket: where the app's client looks for it, in dir
+	// unless named.
+	ctl := filepath.Join(dir, ctlSocket)
+	if len(os.Args) == 4 {
+		ctl = os.Args[3]
+	}
 	fd, err := receiveFD(filepath.Join(dir, fdSocket))
 	if err != nil {
 		fail(fmt.Errorf("receive tun descriptor: %w", err))
@@ -56,7 +62,6 @@ func main() {
 	if err := writeRunConfig(filepath.Join(dir, sourceConfig), run, fd); err != nil {
 		fail(err)
 	}
-	ctl := filepath.Join(dir, ctlSocket)
 	_ = os.Remove(ctl)
 	// If the app dies, its core goes with it instead of holding the TUN open.
 	if _, _, e := syscall.RawSyscall(syscall.SYS_PRCTL, prSetPdeathsig, uintptr(syscall.SIGTERM), 0); e != 0 {

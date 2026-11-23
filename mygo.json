@@ -17,5 +17,14 @@
     "infoPlist": {
       "NSCameraUsageDescription": "bowel 用摄像头扫描订阅或节点的二维码。"
     }
+  },
+  "icon": "resources/icon.png",
+  "android": {
+    "extractNativeLibs": true,
+    "abis": [
+      "arm64"
+    ],
+    "v1Signing": true,
+    "splash": "#f6f4ef"
   }
 }
