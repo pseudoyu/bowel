@@ -120,6 +120,9 @@ type UpdateView struct {
 	// Percent of the download; at 100 it is being put in place.
 	Percent int    `json:"percent,omitempty"`
 	Error   string `json:"error,omitempty"`
+	// Page is the release's page, where a copy that cannot replace itself,
+	// as a phone's, is sent to get it; "" where bowel installs it.
+	Page string `json:"page,omitempty"`
 }
 
 // Issue is the news line: shown only when degraded or broken.

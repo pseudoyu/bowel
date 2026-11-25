@@ -23,6 +23,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/egoist/mygo"
 	"gopkg.in/yaml.v3"
 
 	"github.com/oboo/moho/internal/core"
@@ -99,6 +100,12 @@ func androidSetup(a *App) {
 		log.Println("android: settings:", err)
 	}
 	a.mon.OnTick(a.pushSpeed)
+	// Android lets no app replace its own files: a new version is its
+	// release page, for the browser (latestRelease). Asked for on 关于 only,
+	// as the updater, which would look on its own, is off here.
+	osUpdate.check = func(ctx context.Context) (*foundUpdate, error) {
+		return latestRelease(ctx, a.http, mygo.App.Version())
+	}
 	phone = &phoneAPI{
 		Apps: func() []PhoneApp {
 			v, err := theVPN()

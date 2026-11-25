@@ -1159,8 +1159,9 @@ func (u *UI) aboutSection(c *ui.Context, p *pal, _ settings.Settings) {
 		})
 	}
 	if onPhone() {
-		// No file manager to show the config in, and the system's store
-		// or installer updates the app (docs/mobile-ui-parity.md).
+		// No file manager to show the config in, and an update is the
+		// release's page, for the browser (docs/mobile-ui-parity.md).
+		u.phoneUpdateRow(c, p)
 		optRow(c, p, i18n.T("恢复默认", "Restore defaults"), i18n.T("内核的选项回到 bowel 的默认；端口、局域网、接管和语言不变", "The core's options go back to bowel's defaults; the port, LAN, takeover and language stay"), func() {
 			btn(c.Key("reset"), p, i18n.T("恢复默认", "Restore defaults")).OnClick(func() {
 				u.setOpt((*settings.Settings).ResetCore)

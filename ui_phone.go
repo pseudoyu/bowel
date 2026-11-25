@@ -208,7 +208,7 @@ func (u *UI) phoneNotice(c *ui.Context, p *pal) {
 	if is := u.snap.Issue; is != nil && u.snap.State != StateOff {
 		ui.Row(c.Key("issue")).Padding(8, gutter(), 6, gutter()).Shrink(0).Children(func() { u.notice(c, p) })
 	}
-	if u.updateLine() != nil {
+	if u.updateLine(c) != nil {
 		ui.Row(c.Key("update-line")).Padding(6, gutter()).Shrink(0).Children(func() { u.updateNotice(c, p) })
 	}
 }

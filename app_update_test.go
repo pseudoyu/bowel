@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -420,4 +422,53 @@ func TestChangelogHasThisVersion(t *testing.T) {
 		}
 	}
 	t.Errorf("CHANGELOG.md has no section for %s", cfg.Version)
+}
+
+// TestLatestReleasePage: where the app cannot replace itself, as on a
+// phone, the newest release is where /releases/latest sends the browser,
+// and what is found is that release's page, with nothing to install.
+func TestLatestReleasePage(t *testing.T) {
+	to := "https://github.com/21stware/bowel/releases/tag/v0.4.8"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/21stware/bowel/releases/latest" {
+			http.NotFound(w, r)
+			return
+		}
+		http.Redirect(w, r, to, http.StatusFound)
+	}))
+	defer srv.Close()
+	saved := releasesURL
+	t.Cleanup(func() { releasesURL = saved })
+	releasesURL = srv.URL + "/21stware/bowel/releases"
+	ctx := context.Background()
+
+	up, err := latestRelease(ctx, srv.Client(), "0.4.7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if up == nil || up.Version != "0.4.8" || up.Page != releasesURL+"/tag/v0.4.8" || up.install != nil {
+		t.Fatalf("found %+v", up)
+	}
+	for _, current := range []string{"0.4.8", "0.5.0", "dev"} {
+		if up, err := latestRelease(ctx, srv.Client(), current); err != nil || up != nil {
+			t.Errorf("%s: found %+v, %v", current, up, err)
+		}
+	}
+	to = srv.URL + "/21stware/bowel/releases"
+	if _, err := latestRelease(ctx, srv.Client(), "0.4.7"); err == nil {
+		t.Error("a redirect to no release is taken for one")
+	}
+
+	// The check the user asks for shows the page.
+	fakeUpdates(t)
+	a := updateApp(t)
+	osUpdate.check = func(context.Context) (*foundUpdate, error) {
+		return &foundUpdate{Version: "0.4.8", Page: "https://github.com/21stware/bowel/releases/tag/v0.4.8"}, nil
+	}
+	if err := a.checkUpdateNow(); err != nil {
+		t.Fatal(err)
+	}
+	if v := a.updateView(); v == nil || v.Status != updateAvailable || v.Page != "https://github.com/21stware/bowel/releases/tag/v0.4.8" {
+		t.Fatalf("view = %+v", v)
+	}
 }

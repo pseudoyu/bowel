@@ -57,7 +57,7 @@ Status is one of **Aligned**, **Different on purpose** (with the reason) or **Ca
 | 我的规则 | A page of its own | 我添加的 in each group, and 让它走… on a connection | Different on purpose: the desktop keeps a rule with the group it sends to | — |
 | Language | A sheet | 设置 › 通用, first row | Aligned | [45](mobile-ui-parity/45-appearance.jpg) |
 | 内核选项 | One page | 内核, DNS, 嗅探, TUN and GeoData, the desktop's sections | Aligned | [55](mobile-ui-parity/55-core-options.jpg) |
-| 关于 | Version, core, licences | The same, with 恢复默认 and the configuration's export and import | Aligned | [57](mobile-ui-parity/57-about.jpg) |
+| 关于 | Version, core, licences | The same, with 软件更新, 恢复默认 and the configuration's export and import | Aligned. [58] is this build alone: 软件更新 before the check, after it, and the release page it opens | [57](mobile-ui-parity/57-about.jpg), [58](mobile-ui-parity/58-check-for-updates.jpg) |
 | Notification | bowel, what it is doing, Disconnect | bowel, the proxy and direct rates, Disconnect | Aligned | [07](mobile-ui-parity/07-notification.jpg) |
 | Quick Settings | A bowel tile | A bowel tile (the first of the two in the right half; the other is the Flutter app's) | Aligned | [08](mobile-ui-parity/08-quick-settings.jpg) |
 
@@ -83,7 +83,7 @@ Status is one of **Already aligned** (the desktop app has it and it came along),
 | Start at boot | by 始终开启 VPN | by 始终开启 VPN. No `BOOT_COMPLETED` receiver, on purpose: Android starts an always-on VPN itself, and a receiver would start one the user had turned off | Different on purpose |
 | Scan a QR code with the camera | yes | no. 扫码 reads a code from an image | Cannot: MyGo's camera plugin gives no frames to read and no barcode detection |
 | Tailscale without its app | yes (#146) | no | Cannot yet: the desktop's 我的内网 reads the system's routes and other tunnels, which an Android VPN app cannot see, and Android runs one VPN at a time. It needs the tailnet inside bowel's core, as the Flutter app has it; not attempted |
-| Check for updates | yes | no row on a phone | Cannot yet: the desktop's updater replaces the app's own files, which Android does not allow. It would open the release page; not attempted |
+| Check for updates | yes | 关于 › 软件更新: 检查更新 asks GitHub for the newest release; a newer one shows as 新版本 with 打开发布页, here and on the line over the page, which opens its release page in the browser; otherwise 已是最新版本. Nothing is downloaded or replaced ([58](mobile-ui-parity/58-check-for-updates.jpg)) | Added this time. Only when asked: the Flutter app also looks every few hours, and the desktop's own looking goes with its updater, which is off on Android. The request goes out directly, as the app's other downloads do on a phone, not through the core |
 | Menu bar icon, panel, rates beside the icon | — | left out on a phone | Different on purpose: the notification is a phone's |
 | Developer tools, ports for other programs, MCP, 我的内网, 开机启动, 静默启动 | — | left out on a phone | Different on purpose: a phone has no terminal, no other program to point at a port, no login |
 
@@ -102,6 +102,7 @@ Status is one of **Already aligned** (the desktop app has it and it came along),
 ## Verification
 
 - **Traffic**: with the VPN on, `toybox nc` on the phone asks `connectivitycheck.gstatic.com` for `/generate_204` and gets `HTTP/1.1 204 No Content`; the host's proxy logs the same host at the same second. Repeated after the first run from cleared data and after the last build.
+- **Check for updates**: on the emulator, this build (0.4.7) found 0.4.8; 打开发布页, on the row and on the line, sent Android a link that Chrome opened at `https://github.com/21stware/bowel/releases/tag/v0.4.8` (the address in `dumpsys activity`). `TestPhoneUpdateRow`, `TestPhoneUpdateOpensReleasePage` and `TestLatestReleasePage` hold it.
 - **Tests**: `go test ./...` passes. `TestPhoneSettingsPagesComeAndGo` and `TestPhoneBack` (`ui_phone_test.go`) hold the two faults the emulator found: a route group's page crashed while it came in over the list, and back on a page of 设置 went to 代理.
 - **The desktop is unchanged**: 134 pictures of the desktop's states (three window sizes, light and dark, every settings section, the panel, the changelog) drawn from the commit before the layout and from this one, with the clock held still: 128 are the same byte for byte. The other 6 are one connection's detail, which shows how long it has been open by the wall clock, and differ as much between two runs of the old code, in the same 54×19 pixels.
 - **Start and memory**, on the emulator, each app once:

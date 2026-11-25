@@ -44,7 +44,7 @@ type updateLine struct {
 }
 
 // updateLine is what there is to say about updating, nil for nothing.
-func (u *UI) updateLine() *updateLine {
+func (u *UI) updateLine(c *ui.Context) *updateLine {
 	if up := u.snap.Update; up != nil {
 		var open func()
 		tip := ""
@@ -57,8 +57,12 @@ func (u *UI) updateLine() *updateLine {
 		}
 		switch up.Status {
 		case updateAvailable:
+			act := updateAction{"update-start", i18n.T("升级", "Update"), updateInstallHint(), func() { go u.app.startUpdate() }}
+			if up.Page != "" {
+				act = pageAction(c, up.Page)
+			}
 			return &updateLine{dot: "accent", percent: -1, text: fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version), open: open, tip: tip,
-				actions: []updateAction{{"update-start", i18n.T("升级", "Update"), updateInstallHint(), func() { go u.app.startUpdate() }}}}
+				actions: []updateAction{act}}
 		case updateReady:
 			return &updateLine{dot: "accent", percent: -1, text: fmt.Sprintf(i18n.T("%s 已就绪 · 重启以完成更新", "%s is ready · restart to finish"), up.Version), open: open, tip: tip,
 				actions: []updateAction{{"update-restart", i18n.T("立即重启", "Restart now"), updateRestartHint(), func() { go u.app.restartUpdate() }}}}
@@ -90,6 +94,14 @@ func (u *UI) updateLine() *updateLine {
 			u.openChangelog(just.From)
 			go u.app.dismissUpdated()
 		}}, dismiss}}
+}
+
+// pageAction opens the new version's release page in the system's
+// browser: the update where bowel cannot replace its own files, as on a
+// phone (latestRelease). Nothing is downloaded here.
+func pageAction(c *ui.Context, page string) updateAction {
+	s := c.Services()
+	return updateAction{"update-page", i18n.T("打开发布页", "Open release page"), "", func() { s.OpenURL(page) }}
 }
 
 // updateText is the line's words, made by text, and returned to be laid
@@ -128,7 +140,7 @@ func (l *updateLine) dotColor(p *pal) ui.Color {
 
 // updateNotice is the update in the title bar, before the state.
 func (u *UI) updateNotice(c *ui.Context, p *pal) {
-	l := u.updateLine()
+	l := u.updateLine(c)
 	if l == nil {
 		return
 	}
@@ -155,7 +167,7 @@ func (u *UI) updateNotice(c *ui.Context, p *pal) {
 
 // panelUpdate is the update in the menu bar panel, under the issue.
 func (u *UI) panelUpdate(c *ui.Context, p *pal) {
-	l := u.updateLine()
+	l := u.updateLine(c)
 	if l == nil {
 		return
 	}
@@ -184,7 +196,6 @@ func (u *UI) panelUpdate(c *ui.Context, p *pal) {
 func (u *UI) updateRow(c *ui.Context, p *pal) {
 	info, up := u.snap.UpdateInfo, u.snap.Update
 	title := i18n.T("软件更新", "Software update")
-	current := fmt.Sprintf(i18n.T("当前版本 %s", "Version %s"), u.snap.Version)
 	// 更新内容 is the new version's, once one is found with notes; its
 	// window links to the versions before.
 	log := func() {
@@ -194,17 +205,6 @@ func (u *UI) updateRow(c *ui.Context, p *pal) {
 		}
 		btn(c.Key("changelog"), p, i18n.T("更新内容", "What's new")).OnClick(func() { u.openChangelog("") })
 	}
-	check := func() {
-		shimmer(btn(c.Key("update-check"), p, i18n.T("检查更新", "Check for updates")).OnClick(func() {
-			if u.app != nil {
-				go func() {
-					if err := u.app.checkUpdateNow(); err != nil {
-						u.settingsToast(fmt.Sprintf(i18n.T("检查更新失败：%s", "Could not check for updates: %s"), firstLine(err.Error())))
-					}
-				}()
-			}
-		}), info.Checking, p)
-	}
 	start := func(label string) {
 		btn(c.Key("update-start"), p, label).OnClick(func() { go u.app.startUpdate() })
 	}
@@ -212,13 +212,7 @@ func (u *UI) updateRow(c *ui.Context, p *pal) {
 	case !info.Can:
 		optRow(c, p, title, i18n.T("这个版本不能自己升级：开发版，或由系统的包管理器负责更新", "This copy cannot update itself: it is a development build, or its package manager updates it"), log)
 	case up == nil:
-		desc := current
-		if info.Checking {
-			desc = i18n.T("正在检查…", "Checking…")
-		} else if info.Latest {
-			desc = fmt.Sprintf(i18n.T("已是最新版本 %s", "%s is the latest version"), u.snap.Version)
-		}
-		optRow(c, p, title, desc, func() { log(); check() })
+		optRow(c, p, title, u.checkWords(), func() { log(); u.checkButton(c, p) })
 	case up.Status == updateAvailable:
 		optRow(c, p, title, fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version)+"，"+updateInstallHint(), func() { log(); start(i18n.T("升级", "Update")) })
 	case up.Status == updateReady:
@@ -238,6 +232,46 @@ func (u *UI) updateRow(c *ui.Context, p *pal) {
 	default:
 		optRow(c, p, title, i18n.T("正在安装…", "Installing…"), func() {})
 	}
+}
+
+// checkWords are 软件更新's words while no new version is found: this
+// version, the check under way, or that it is the latest.
+func (u *UI) checkWords() string {
+	switch info := u.snap.UpdateInfo; {
+	case info.Checking:
+		return i18n.T("正在检查…", "Checking…")
+	case info.Latest:
+		return fmt.Sprintf(i18n.T("已是最新版本 %s", "%s is the latest version"), u.snap.Version)
+	}
+	return fmt.Sprintf(i18n.T("当前版本 %s", "Version %s"), u.snap.Version)
+}
+
+// checkButton is 检查更新: a check now, whose answer shows on the row.
+func (u *UI) checkButton(c *ui.Context, p *pal) {
+	shimmer(btn(c.Key("update-check"), p, i18n.T("检查更新", "Check for updates")).OnClick(func() {
+		if u.app != nil {
+			go func() {
+				if err := u.app.checkUpdateNow(); err != nil {
+					u.settingsToast(fmt.Sprintf(i18n.T("检查更新失败：%s", "Could not check for updates: %s"), firstLine(err.Error())))
+				}
+			}()
+		}
+	}), u.snap.UpdateInfo.Checking, p)
+}
+
+// phoneUpdateRow is 软件更新 on a phone's 关于 page. Android lets no app
+// replace its own files, so a new version is its release page, opened in
+// the system's browser, where it is downloaded and the system installs it.
+func (u *UI) phoneUpdateRow(c *ui.Context, p *pal) {
+	title := i18n.T("软件更新", "Software update")
+	if up := u.snap.Update; up != nil && up.Page != "" {
+		a := pageAction(c, up.Page)
+		optRow(c, p, title, fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version), func() {
+			btn(c.Key(a.key), p, a.label).OnClick(a.click)
+		})
+		return
+	}
+	optRow(c, p, title, u.checkWords(), func() { u.checkButton(c, p) })
 }
 
 // ---- The changelog ----

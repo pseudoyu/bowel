@@ -176,3 +176,72 @@ func TestTitleBarControlsOnTheRight(t *testing.T) {
 		shot(t, tt, "title-bar-right-"+c.name)
 	}
 }
+
+// phoneAbout draws a phone's 关于 page.
+func phoneAbout(t *testing.T, u *UI) *ui.Tester {
+	t.Helper()
+	tt := phoneTester(t, u)
+	u.page = "settings"
+	tt.Frame()
+	u.phone.router.Push("/s/about")
+	tt.Advance(time.Second)
+	return tt
+}
+
+// TestPhoneUpdateRow: a phone's 关于 has 软件更新 with 检查更新, though
+// the app cannot replace its own files there, and says what the check found.
+func TestPhoneUpdateRow(t *testing.T) {
+	u := fixtureUI()
+	u.snap.Version = "0.4.7"
+	tt := phoneAbout(t, u)
+	for _, s := range []string{"软件更新", "当前版本 0.4.7", "检查更新"} {
+		if !tt.HasText(s) {
+			t.Errorf("lacks %q: %q", s, tt.Texts())
+		}
+	}
+	if hasTextPart(tt, "不能自己升级") {
+		t.Errorf("says it cannot update: %q", tt.Texts())
+	}
+	u.snap.UpdateInfo.Latest = true
+	tt.Frame()
+	if !tt.HasText("已是最新版本 0.4.7") {
+		t.Errorf("no word that it is the latest: %q", tt.Texts())
+	}
+	shot(t, tt, "phone-update-latest")
+}
+
+// TestPhoneUpdateOpensReleasePage: a new version found on a phone is its
+// release page, which the system's browser opens, from the row and from the
+// line over the page. Nothing offers to download it or replace the app.
+func TestPhoneUpdateOpensReleasePage(t *testing.T) {
+	const page = "https://github.com/21stware/bowel/releases/tag/v0.4.8"
+	u := fixtureUI()
+	u.snap.Version = "0.4.7"
+	u.snap.Update = &UpdateView{Status: updateAvailable, Version: "0.4.8", Page: page}
+	tt := phoneAbout(t, u)
+	if !tt.HasText("新版本 0.4.8") {
+		t.Errorf("no new version: %q", tt.Texts())
+	}
+	for _, s := range []string{"升级", updateInstallHint()} {
+		if hasTextPart(tt, s) {
+			t.Errorf("offers to replace the app (%q): %q", s, tt.Texts())
+		}
+	}
+	shot(t, tt, "phone-update-available")
+	var opens []ui.Rect
+	for _, a := range tt.AccessAll() {
+		if a.Role == ui.RoleButton && a.Name == "打开发布页" && a.Bounds.W > 0 {
+			opens = append(opens, a.Bounds)
+		}
+	}
+	if len(opens) != 2 {
+		t.Fatalf("%d buttons open the release page, want the row's and the line's: %q", len(opens), tt.Texts())
+	}
+	for i, r := range opens {
+		tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+		tt.Frame()
+		if got := tt.OpenedURLs(); len(got) != i+1 || got[i] != page {
+			t.Fatalf("opened %q, want %s", got, page)
+		}
+	}
+}

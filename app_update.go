@@ -16,9 +16,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
+	"net/http"
 	"os"
+	"path"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -53,6 +58,9 @@ type foundUpdate struct {
 	Notes   string
 	Date    time.Time
 	install func(ctx context.Context, progress func(done, total int64)) error
+	// Page is the release's page, in the place of install where the app
+	// cannot replace its own files (latestRelease).
+	Page string
 }
 
 // osUpdate is what installs updates. Tests replace it, so that they can
@@ -105,7 +113,7 @@ func (a *App) updateView() *UpdateView {
 		return nil
 	}
 	f := u.found
-	return &UpdateView{Status: u.status, Version: f.Version, Notes: f.Notes, Date: f.Date, Percent: u.percent, Error: u.errText}
+	return &UpdateView{Status: u.status, Version: f.Version, Notes: f.Notes, Date: f.Date, Percent: u.percent, Error: u.errText, Page: f.Page}
 }
 
 // updateLoop looks for new versions for as long as the app runs. Builds
@@ -393,4 +401,71 @@ func (a *App) checkUpdateNow() error {
 	u.mu.Unlock()
 	u.changed()
 	return err
+}
+
+// releasesURL is the project's releases. Its /latest redirects to the
+// newest release that is neither a draft nor a prerelease.
+var releasesURL = "https://github.com/21stware/bowel/releases"
+
+// latestRelease is the check where the app cannot replace its own files,
+// as on Android: the newest release, when newer than current, as its page,
+// where the browser downloads it and the system installs it. As the phone
+// app's (mobile/bridge), it asks where /latest redirects, which, unlike
+// GitHub's API, is not counted against the address asking.
+func latestRelease(ctx context.Context, client *http.Client, current string) (*foundUpdate, error) {
+	c := *client
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, releasesURL+"/latest", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	resp.Body.Close()
+	to := resp.Header.Get("Location")
+	tag := path.Base(to)
+	version := strings.TrimPrefix(tag, "v")
+	if resp.StatusCode/100 != 3 || !strings.Contains(to, "/releases/tag/") || versionParts(version) == nil {
+		return nil, fmt.Errorf("%s/latest: %s %s", releasesURL, resp.Status, to)
+	}
+	if !newerVersion(version, current) {
+		return nil, nil
+	}
+	return &foundUpdate{Version: version, Page: releasesURL + "/tag/" + tag}, nil
+}
+
+// newerVersion: both are dotted numbers and latest is the greater. Anything
+// else, as a development build's name, is not compared.
+func newerVersion(latest, current string) bool {
+	a, b := versionParts(latest), versionParts(current)
+	if a == nil || b == nil {
+		return false
+	}
+	for i := 0; i < len(a) || i < len(b); i++ {
+		var m, n int
+		if i < len(a) {
+			m = a[i]
+		}
+		if i < len(b) {
+			n = b[i]
+		}
+		if m != n {
+			return m > n
+		}
+	}
+	return false
+}
+
+func versionParts(v string) []int {
+	out := []int{}
+	for _, s := range strings.Split(v, ".") {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 0 {
+			return nil
+		}
+		out = append(out, n)
+	}
+	return out
 }
