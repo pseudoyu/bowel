@@ -1,4 +1,4 @@
-package com.github.oboo.moho.internal.droidvpn
+package com.oboo.bowel
 
 import android.app.PendingIntent
 import android.content.Intent
@@ -6,11 +6,17 @@ import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.github.oboo.moho.internal.droidvpn.BowelVpnService
+import com.github.oboo.moho.internal.droidvpn.State
+import com.github.oboo.moho.internal.droidvpn.VpnState
 
 /**
  * The Quick Settings tile, as the Flutter app's: lit while the VPN is up or
  * coming up, and a tap turns it on or off. It asks as the notification's
  * button does (BowelVpnService), so that the app's own switch follows.
+ *
+ * Its name is the Flutter app's tile's: the system keeps a tile by its
+ * component, so the one a user added stays through the update to this app.
  */
 class BowelTileService : TileService() {
     private val onState: (State) -> Unit = { refresh() }

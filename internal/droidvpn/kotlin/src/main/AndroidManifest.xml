@@ -29,9 +29,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="vpn" />
         </service>
-        <!-- The Quick Settings tile, which turns the VPN on and off. -->
+        <!-- The Quick Settings tile, which turns the VPN on and off, by the
+             Flutter app's name for it, which a tile the user added names. -->
         <service
-            android:name="com.github.oboo.moho.internal.droidvpn.BowelTileService"
+            android:name="com.oboo.bowel.BowelTileService"
             android:exported="true"
             android:icon="@drawable/ic_stat_bowel"
             android:label="bowel"

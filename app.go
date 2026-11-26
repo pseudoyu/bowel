@@ -189,6 +189,9 @@ func newApp() (*App, error) {
 		return nil, err
 	}
 	migrateData(data)
+	if platformMigrate != nil {
+		platformMigrate(data)
+	}
 	fresh := !exists(filepath.Join(data, "settings.json"))
 	st, err := settings.Open(data)
 	if err != nil {
@@ -266,8 +269,10 @@ func newApp() (*App, error) {
 }
 
 // Where a platform starts the core its own way (app_android.go); nil
-// elsewhere.
+// elsewhere. platformMigrate brings in another app's data before the
+// settings are read.
 var (
+	platformMigrate    func(data string)
 	platformSetup      func(*App)
 	platformUseTunCore func(*App, settings.Settings)
 	platformConfig     func(*App, []byte) ([]byte, error)
