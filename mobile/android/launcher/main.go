@@ -29,7 +29,11 @@ const (
 	sourceConfig = "config.yaml"
 	runConfig    = "run.yaml"
 	tunFDFile    = "tun.fd"
-	waitForFD    = 15 * time.Second
+	// tunFD is the number the descriptor takes in the core, the same at
+	// every start, so that a config the app wrote before the core ran
+	// names it too (the desktop app's androidConfig).
+	tunFD     = 100
+	waitForFD = 15 * time.Second
 
 	prSetPdeathsig = 1
 )
@@ -53,6 +57,13 @@ func main() {
 	fd, err := receiveFD(filepath.Join(dir, fdSocket))
 	if err != nil {
 		fail(fmt.Errorf("receive tun descriptor: %w", err))
+	}
+	if fd != tunFD {
+		if err := syscall.Dup3(fd, tunFD, 0); err != nil {
+			fail(fmt.Errorf("move tun descriptor: %w", err))
+		}
+		_ = syscall.Close(fd)
+		fd = tunFD
 	}
 	// The app names the same descriptor when it reloads the config.
 	if err := os.WriteFile(filepath.Join(dir, tunFDFile), []byte(strconv.Itoa(fd)), 0o600); err != nil {

@@ -308,6 +308,9 @@ func (p *vpnCore) watch() {
 	}
 }
 
+// tunFD is the TUN's descriptor in the core: mobile/android/launcher's.
+const tunFD = 100
+
 func configHasTun(path string) bool {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -342,12 +345,12 @@ func androidConfig(a *App, raw []byte) ([]byte, error) {
 		tun["dns-hijack"] = []string{"any:53"}
 		delete(tun, "device")
 		// A reload names the descriptor the running core was started with;
-		// without it the core drops the TUN. The launcher writes it.
-		if b, err := os.ReadFile(filepath.Join(a.core.Dir, "tun.fd")); err == nil {
-			if fd, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
-				tun["file-descriptor"] = fd
-			}
-		}
+		// without it the core drops the TUN. The launcher puts it at the
+		// same number at every start, so a config built before the core
+		// ran, which a reload may still bring it, names it as well: as
+		// the system starts an always-on VPN, the window's own start
+		// builds one then.
+		tun["file-descriptor"] = tunFD
 	}
 	return yaml.Marshal(cfg)
 }
