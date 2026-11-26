@@ -80,7 +80,7 @@ The Flutter app's phone features, then every change of 0.4.8 and 0.4.9.
 | Back and reopen keeps the rates and connections (#281) | fixed in 0.4.9 | — | checked: after back and reopen, today's total went 181 → 264 KB and connections counted | 一致 |
 | A Tailscale node's failed test is not 超时 | yes | yes | the desktop's | 一致 |
 | 节点策略's region bar as wide as its card (#279), search keeps focus (#278) | — | yes | the desktop's | 一致 |
-| System fonts instead of OPPO Sans (#276) | yes | the skins' bundled fonts | the skins' bundled fonts | 不需要 for now: the phone follows the desktop's skins. A decision for Yu, as users asked for system fonts on Android |
+| System fonts instead of OPPO Sans (#276) | yes | the skins' bundled fonts | the skins' bundled fonts | 不需要: the phone follows the desktop's skins (decided 11-26, though users asked for system fonts on Android) |
 | A node listed twice in an imported group (#274) | had no such fault | fixed | the desktop's | 一致 |
 | Exclude sources in 自动最快 (#273) | yes | yes | yes | 一致 |
 | Drag sources to reorder them (#273) | no | yes | yes, by touch; the order is saved | 一致, more than Flutter |
@@ -141,10 +141,10 @@ Pictures, Flutter left, this build right: [60 home](mobile-ui-parity/60-migrate-
 
 | What | Effect | Plan |
 | --- | --- | --- |
-| Signing | Over the official Flutter build, a build signed with another key fails: `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The release must sign this build with the Flutter app's release key: `scripts/build-android.sh` with `ANDROID_KEYSTORE`, `ANDROID_KEY_ALIAS` and the two passwords from the release secrets |
+| Signing | Over the official Flutter build, a build signed with another key fails: `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The release signs this build with the Flutter app's release key: the Android job of `.github/workflows/release.yml` runs `scripts/build-android.sh` with the secrets the Flutter app's builds were signed with, and keeps the name the Flutter app's updater downloads, `bowel-<version>-android-arm64.apk`. Its steps were run here with the test key in place of the secrets (signed by it, v1 and v2, versionCode 409; by hand, the debug key); the job has not run on GitHub |
 | Light or dark on the first start | The always-on VPN starts the new app with no window. Its first window is then light though dark was chosen (picture 60, right), for as long as that process lives, which with always-on can be days. Switching 外观 once fixes it; every later start is dark | MyGo: tell the app the theme changed when its night mode is set with no window, or when the first window comes. Nothing clean in Bowel |
-| Tailscale | Users of #146 lose the tailnet until a node runs in this build. The setting and the node's state wait for it | Port the node into the core before switching |
-| QR camera | 扫码 reads an image only; the CAMERA permission is gone | Wait for MyGo's camera plugin to give frames |
+| Tailscale | Users of #146 lose the tailnet until a node runs in this build. The setting and the node's state wait for it | Port the node into the core before switching (decided 11-26) |
+| QR camera | 扫码 reads an image only; the CAMERA permission is gone | Accepted (11-26): the switch does not wait for it. The camera comes back once MyGo's camera plugin gives frames |
 | Per-route traffic history | The Flutter app's `route-traffic.json` is not read; the desktop keeps it in memory only, so it starts from zero | Accept |
 | The first second | The start's two applies reload the core once; a request in flight then can fail once | Small; one probe out of the run |
 | The icon on other launchers | The launcher activity's name changes. Pixel Launcher moved the icon to the new one in place; others are not checked | Check on real phones; an `activity-alias` named `.MainActivity` would keep the old name |
@@ -176,7 +176,7 @@ Pictures, Flutter left, this build right: [60 home](mobile-ui-parity/60-migrate-
 | Memory, VPN on, in front (PSS) | app 124.9 MB, core 84.6 MB | app 165.7 MB, core 108.0 MB |
 | Package | 52.3 MB, arm64 | 52.2 MB, arm64 |
 
-Both first frames are splashes: this build's own, and Android's with the Flutter app's icon. To the content both take about 1.5 s (the Flutter app's runs were on a fresh install with only the subscription; this build's carried the migrated rules). With the VPN on it uses about 60 MB more than the Flutter app, app and core together. The core's config is about the same size in both (321 lines of rules against 289); why the core is larger was not looked into.
+Both first frames are splashes: this build's own, and Android's with the Flutter app's icon. To the content both take about 1.5 s (the Flutter app's runs were on a fresh install with only the subscription; this build's carried the migrated rules). With the VPN on it uses about 60 MB more than the Flutter app, app and core together. The core's config is about the same size in both (321 lines of rules against 289); why the core is larger was not looked into, and is left for a real phone once the switch is decided (11-26).
 
 To draw the phone's screens without a device: `BOWEL_PHONE_SHOTS=/tmp/phone CGO_ENABLED=0 go test -run PhoneShots .`
 
@@ -206,7 +206,7 @@ What the emulator cannot answer, to check before switching:
 
 ## What MyGo lacks
 
-Found on the way. Each could be a pull request upstream; none has been filed.
+Found on the way. 1, 3, 6 and 7 go to MyGo with the rest of the MyGo work (decided 11-26); none has been filed yet.
 
 1. **Android's back comes twice.** The host sends Escape, then the Back key. When nothing takes the Escape and a `Router` takes the Back, the Escape is still delivered a frame later, when the page it came from is gone. The bar of tabs waits 300 ms after a page closes before a back leaves the tab (`phoneBackGrace`).
 2. **The camera plugin has no frames and no barcode detection**, so a QR code cannot be scanned.
