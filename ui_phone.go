@@ -48,10 +48,10 @@ func gutter() float32 {
 }
 
 // phoneUI is what the phone's layout keeps: the pages of its 设置 tab, and
-// the apps 分应用代理 lists.
+// the apps 不走 bowel 的 App lists.
 type phoneUI struct {
 	// router is the 设置 tab's pages: "/" lists the sections, "/s/{id}"
-	// is one, "/routes" is 路由组 and "/apps" is 分应用代理.
+	// is one, "/routes" is 路由组 and "/apps" is 不走 bowel 的 App.
 	router ui.Router
 
 	apps     []PhoneApp // the installed apps, by name; nil until listed
@@ -346,7 +346,7 @@ func (u *UI) phoneSettings(c *ui.Context, p *pal) {
 	r.View(c, func(rt *ui.Route) {
 		switch {
 		case rt.Match("/apps"):
-			title := i18n.T("分应用代理", "Per-app proxy")
+			title := i18n.T("不走 bowel 的 App", "Apps that skip bowel")
 			rt.Title(title)
 			u.phonePageBar(c, p, title)
 			u.phoneApps(c, p)
@@ -550,12 +550,12 @@ func (u *UI) phoneVPNRows(c *ui.Context, p *pal) {
 		}
 	}}))
 	left := len(u.shownSettings().VPNExcluded)
-	word := i18n.T("全部 App", "All apps")
+	word := i18n.T("无", "None")
 	if left > 0 {
-		word = fmt.Sprintf(i18n.T("%d 个不走", "%d left out"), left)
+		word = fmt.Sprintf(i18n.T("%d 个", "%d"), left)
 	}
-	if line(mobile.ListRow(c.Key("apps"), mobile.RowOptions{Title: i18n.T("分应用代理", "Per-app proxy"),
-		Subtitle: i18n.T("选择哪些 App 不走 bowel", "Choose the apps that stay out of bowel"), Disclosure: true, Trailing: value(word)})).Clicked() {
+	if line(mobile.ListRow(c.Key("apps"), mobile.RowOptions{Title: i18n.T("不走 bowel 的 App", "Apps that skip bowel"),
+		Subtitle: i18n.T("排除列表：这些 App 直接联网，不经过 VPN", "Exclusion list: these apps connect directly, outside the VPN"), Disclosure: true, Trailing: value(word)})).Clicked() {
 		u.phone.router.Push("/apps")
 	}
 	if line(mobile.ListRow(c.Key("always-on"), mobile.RowOptions{Title: i18n.T("始终开启 VPN", "Always-on VPN"),
@@ -581,7 +581,7 @@ func (u *UI) phoneTakeover(c *ui.Context, p *pal) {
 		if phone == nil {
 			return
 		}
-		section(c, p, i18n.T("分应用代理", "Per-app proxy"), i18n.T("选择哪些 App 不走 bowel", "Choose the apps that stay out of bowel"), func() {}, func() {
+		section(c, p, i18n.T("不走 bowel 的 App", "Apps that skip bowel"), i18n.T("排除列表：这些 App 直接联网，不经过 VPN", "Exclusion list: these apps connect directly, outside the VPN"), func() {}, func() {
 			btn(c.Key("apps"), p, i18n.T("选择…", "Choose…")).OnClick(func() {
 				u.phoneTab("settings")
 				u.phone.router.Push("/apps")
@@ -593,7 +593,7 @@ func (u *UI) phoneTakeover(c *ui.Context, p *pal) {
 	})
 }
 
-// ---- 分应用代理 ----
+// ---- 不走 bowel 的 App ----
 
 // phoneLoadApps lists the installed apps once, off the window's thread:
 // the system takes a moment over it.
@@ -643,7 +643,7 @@ func (u *UI) phoneExclude(apps []string) {
 	}()
 }
 
-// phoneApps is 分应用代理: every app with a switch, off for one that
+// phoneApps is 不走 bowel 的 App: every app with a switch, off for one that
 // stays out of bowel, and the list of those as text, to and from the
 // clipboard, a package a line, as the Flutter app's.
 func (u *UI) phoneApps(c *ui.Context, p *pal) {
@@ -665,8 +665,15 @@ func (u *UI) phoneApps(c *ui.Context, p *pal) {
 		}
 	}
 	ui.Column(c).Gap(10).Padding(0, gutter(), 10, gutter()).Shrink(0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		ui.Text(c, i18n.T("关掉的 App 不走 bowel，直接联网；正在运行的 VPN 会重新连接一次。导入导出的是不走 bowel 的包名，每行一个。",
-			"An app switched off stays out of bowel and connects directly; a running VPN reconnects once. Import and export are the packages left out, one a line.")).FontSize(12).TextColor(p.mute)
+		ui.Text(c, i18n.T("关掉的 App 不走 bowel，直接联网，规则也管不到它。正在运行的 VPN 会重新连接一次。",
+			"Apps turned off skip bowel and connect directly; no rule reaches them. A running VPN reconnects once.")).FontSize(12).TextColor(p.mute)
+		// As the Flutter app says since 0.4.8: an app goes through a node
+		// by a rule for it, in a route group, not here.
+		ui.Text(c, i18n.T("这里不能给 App 指定节点。想让某个 App 走指定的路由组或节点，在路由组里给它加一条「应用」规则（需要 Android 10 及以上）。",
+			"This list doesn't choose a node for an app. To send an app through a route group or node of your choice, add an “App” rule to that route group (Android 10 or later).")).FontSize(12).TextColor(p.mute)
+		btn(c.Key("to-routes"), p, i18n.T("去路由组", "Open route groups")).AlignSelf(ui.Start).OnClick(func() { u.phone.router.Push("/routes") })
+		ui.Text(c, i18n.T("导入导出的是不走 bowel 的包名，每行一个；别的客户端\"只代理选中 App\"的列表，在这里意思正好相反。",
+			"Import and export carry the package names that skip bowel, one per line; another client's list of apps to proxy means the opposite here.")).FontSize(12).TextColor(p.mute)
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			btn(c.Key("import"), p, i18n.T("从剪贴板导入", "Import from clipboard")).OnClick(func() {
 				var ids []string
