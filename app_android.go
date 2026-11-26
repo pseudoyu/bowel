@@ -47,6 +47,7 @@ func init() {
 	osTun.linkDNS = func(context.Context) (bool, bool) { return true, true }
 	osTun.firewall = func() bool { return false }
 	osDNS.supported = false
+	platformNoSystemProxy = true
 	platformMigrate = func(data string) {
 		old, prefs := flutterData(data)
 		moved, err := migrateFlutter(data, old, prefs)

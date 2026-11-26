@@ -63,6 +63,22 @@ func TestProxyWantedByTheLock(t *testing.T) {
 	}
 }
 
+// Where there is no system proxy for an app to set (a phone), the exit lock
+// never wants one: while takeover is off nothing goes through bowel, and a
+// TUN that is lost has nothing to fall back to.
+func TestLockWithNoSystemProxy(t *testing.T) {
+	platformNoSystemProxy = true
+	t.Cleanup(func() { platformNoSystemProxy = false })
+	a := lockApp(t, "/tun")
+	off := lockedSettings(settings.Settings{})
+	if a.guarding(off) || a.proxyWanted(off) {
+		t.Error("takeover off: the lock wants the system proxy")
+	}
+	if a.lockFallback(lockedSettings(settings.Settings{Tun: true}), core.Status{State: core.Failed}) {
+		t.Error("TUN lost: the lock falls back to the system proxy")
+	}
+}
+
 // Takeover by TUN alone, a group locked, and TUN lost: nothing would bring
 // that group's traffic to the core, so the system proxy is wanted until
 // TUN is back. Guard stays off: the group goes by its node, as takeover

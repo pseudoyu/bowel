@@ -276,6 +276,9 @@ var (
 	platformSetup      func(*App)
 	platformUseTunCore func(*App, settings.Settings)
 	platformConfig     func(*App, []byte) ([]byte, error)
+	// platformNoSystemProxy: no system proxy for an app to set (Android),
+	// so the exit lock has none to hold it while takeover is off.
+	platformNoSystemProxy bool
 )
 
 // storeDir is where the files of one kind ("providers", "rulesets") are
@@ -728,7 +731,7 @@ func (a *App) takeoverOn(s settings.Settings) bool { return !s.Paused && (s.Syst
 // lets everything out directly but that group's traffic, which it refuses
 // (core.Input.Guard).
 func (a *App) guarding(s settings.Settings) bool {
-	return !a.takeoverOn(s) && locks(s)
+	return !platformNoSystemProxy && !a.takeoverOn(s) && locks(s)
 }
 
 // locks says whether a route group of bowel's own has the exit lock.
@@ -752,7 +755,7 @@ func (a *App) tunLost(s settings.Settings, cs core.Status) bool {
 // does for the lock while takeover is off; the core's rules stay
 // takeover's, so those groups go by their nodes.
 func (a *App) lockFallback(s settings.Settings, cs core.Status) bool {
-	return a.takeoverOn(s) && !s.SystemProxy && locks(s) && a.tunLost(s, cs)
+	return !platformNoSystemProxy && a.takeoverOn(s) && !s.SystemProxy && locks(s) && a.tunLost(s, cs)
 }
 
 // proxyWanted says whether the system proxy is to point at the core: for
@@ -2675,7 +2678,9 @@ func (a *App) snapshot() Snapshot {
 	// by the system proxy otherwise, and not at all when neither brings
 	// the locked groups' traffic to the core.
 	held := a.proxyWanted(s) && sys.Ours || on && s.Tun && !a.tunLost(s, cs)
-	tk.Lock = lockEntry(locks(s), guard, a.lockFallback(s, cs), held, proxyErr)
+	// Without a system proxy, takeover off leaves the lock nothing to say:
+	// nothing goes through bowel then.
+	tk.Lock = lockEntry(locks(s) && (on || !platformNoSystemProxy), guard, a.lockFallback(s, cs), held, proxyErr)
 	if s.AllowLan {
 		tk.LanAddr = lanAddr(s.MixedPort)
 	}
