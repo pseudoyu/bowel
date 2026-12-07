@@ -106,6 +106,7 @@ func newUI(a *App) *UI {
 		tick:      ui.NewStore(Tick{}),
 		over:      ui.NewSignal[*settings.Settings](nil),
 		toasts:    ui.NewSignalFunc([]string(nil), nil),
+		prov:      newProvidersUI(),
 	}
 }
 
@@ -680,7 +681,7 @@ func (u *UI) shortcuts() {
 		}
 		if s := strings.TrimSpace(c.Clipboard().Text()); strings.Contains(s, "://") || strings.Contains(s, "proxies:") {
 			u.page.Set("providers")
-			u.prov.input, u.prov.focus = s, true
+			u.provFill(s)
 		}
 	}))
 }
