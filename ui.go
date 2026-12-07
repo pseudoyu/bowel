@@ -99,6 +99,7 @@ func newUI(a *App) *UI {
 		app:       a,
 		page:      ui.NewSignal("home"),
 		home:      newHomeUI(),
+		phone:     newPhoneUI(),
 		quitOpen:  ui.NewSignal(false),
 		stateOpen: ui.NewSignal(false),
 		lockAsk:   ui.NewSignal(""),
