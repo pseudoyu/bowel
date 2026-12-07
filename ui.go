@@ -99,6 +99,7 @@ func newUI(a *App) *UI {
 		app:       a,
 		page:      ui.NewSignal("home"),
 		home:      newHomeUI(),
+		act:       newActivityUI(),
 		quitOpen:  ui.NewSignal(false),
 		stateOpen: ui.NewSignal(false),
 		lockAsk:   ui.NewSignal(""),
@@ -1387,7 +1388,7 @@ func (u *UI) providerName(id string) string {
 // history the graph draws. It does not ask whether bowel has taken over:
 // an application pointed at the mixed port passes traffic either way.
 func (u *UI) trafficSeen() bool {
-	return u.tick.Get().Active > 0 || len(u.tick.Get().Events) > 0 || len(u.act.conns) > 0 || u.home.moved()
+	return u.tick.Get().Active > 0 || len(u.tick.Get().Events) > 0 || len(u.act.conns.Get()) > 0 || u.home.moved()
 }
 
 // active says whether a route carries traffic in the current mode.

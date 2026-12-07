@@ -86,7 +86,8 @@ func (a *App) debugRun(dir, cmd string) string {
 		u.win.Update(func() {
 			u.setup.on = false
 			u.page.Set("home")
-			u.home.x, u.home.sub, u.home.toolsList = "mode", "", true
+			u.home.x, u.home.sub = "mode", ""
+			u.showTools()
 		})
 	case "show":
 		a.showWindow()
