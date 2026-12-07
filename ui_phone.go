@@ -20,3 +20,21 @@ func onPhone() bool {
 	w := ui.Current().Size().Get().Width
 	return w > 0 && w < phoneWidth
 }
+
+// phoneDef is a page registered with phonePage.
+type phoneDef struct {
+	pattern string
+	build   func(u *UI, p *pal, r *ui.Route)
+}
+
+var phonePages []phoneDef
+
+// phonePage registers a page pushed over the tabs at a path matching
+// pattern ("/settings/routes", "/settings/routes/{id}"): build draws its
+// body, under the shell's bar with its back button and r's title
+// (r.Title). The body scrolls by itself, in a ui.Scroll of its own. Call
+// it in an init: it is in the foundation, not the shell's file, so that a
+// ported screen's init doesn't call a stub.
+func phonePage(pattern string, build func(u *UI, p *pal, r *ui.Route)) {
+	phonePages = append(phonePages, phoneDef{pattern, build})
+}
