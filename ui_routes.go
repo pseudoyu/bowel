@@ -1101,13 +1101,7 @@ func (u *UI) serviceEditor(p *pal, all []routes.Route, r routes.Route, s routes.
 	})
 }
 
-// dangerBtn takes something away; armed, it asks to be pressed again.
-func dangerBtn(p *pal, label string, armed bool) ui.Element {
-	if armed {
-		return button(p, label, ctlDangerArmed, ctlS)
-	}
-	return button(p, label, ctlDanger, ctlS)
-}
+// dangerBtn is in ui_controls.go: the settings call it.
 
 func (u *UI) serviceName(p *pal, all []routes.Route, s routes.Service) {
 	st := &u.routes
