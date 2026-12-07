@@ -82,6 +82,7 @@ type UI struct {
 	seen   map[string]viewing
 
 	home   homeUI
+	hero   heroUI // the hero, the map and the 流量 and 接管 cells' own (ui_hero.go)
 	routes routesUI
 	act    activityUI
 	prov   providersUI
@@ -99,6 +100,7 @@ func newUI(a *App) *UI {
 		app:       a,
 		page:      ui.NewSignal("home"),
 		home:      newHomeUI(),
+		hero:      newHeroUI(),
 		quitOpen:  ui.NewSignal(false),
 		stateOpen: ui.NewSignal(false),
 		lockAsk:   ui.NewSignal(""),
