@@ -95,7 +95,7 @@ type UI struct {
 }
 
 func newUI(a *App) *UI {
-	return &UI{
+	u := &UI{
 		app:       a,
 		page:      ui.NewSignal("home"),
 		home:      newHomeUI(),
@@ -107,6 +107,8 @@ func newUI(a *App) *UI {
 		over:      ui.NewSignal[*settings.Settings](nil),
 		toasts:    ui.NewSignalFunc([]string(nil), nil),
 	}
+	u.routes = newRoutesUI(u)
+	return u
 }
 
 func (u *UI) setSnapshot(s Snapshot) {
@@ -1007,7 +1009,7 @@ func (u *UI) browse(url string) { u.do(func() error { return openWeb(url) }) }
 // group, on its strategy, in 代理's routes.
 func (u *UI) fixRoute(id string) {
 	u.openRoutes(id, "")
-	u.home.dtab = ""
+	u.cellTab().Set("")
 }
 
 // ---- Shared parts ----
